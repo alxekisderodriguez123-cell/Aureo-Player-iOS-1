@@ -1,6 +1,9 @@
 import {
+  Check,
+  Clock,
   Heart,
   ListOrdered,
+  Maximize2,
   MessageSquareText,
   Pause,
   Play,
@@ -34,6 +37,7 @@ interface BottomPlayerBarProps {
   onToggleFavorite: () => void;
   onToggleRightPanel: (tab: RightPanelTab) => void;
   onOpenEqualizer: () => void;
+  onOpenSleepTimer: () => void;
 }
 
 export function BottomPlayerBar({
@@ -52,14 +56,15 @@ export function BottomPlayerBar({
   onToggleFavorite,
   onToggleRightPanel,
   onOpenEqualizer,
+  onOpenSleepTimer,
 }: BottomPlayerBarProps) {
   const hasItem = Boolean(playback.currentItem);
   const progressMax = Math.max(1, playback.durationMs);
   const effectiveVol = playback.muted ? 0 : playback.volume;
 
   return (
-    <footer className="h-[80px] px-4 grid grid-cols-[minmax(180px,1fr)_minmax(260px,1.5fr)_minmax(180px,1fr)] items-center gap-4 bg-[var(--surface-frame)] border-t border-[var(--surface-border)] shrink-0">
-      {/* Track metadata */}
+    <footer className="h-[74px] px-3 grid grid-cols-[minmax(160px,1fr)_minmax(260px,1.6fr)_minmax(160px,1fr)] items-center gap-3 bg-[var(--surface-outer)] shrink-0">
+      {/* Left: track info */}
       <div className="flex items-center gap-3 min-w-0">
         <CoverArt
           src={playback.currentItem?.coverUrl ?? null}
@@ -68,11 +73,11 @@ export function BottomPlayerBar({
           kind={playback.currentItem?.kind ?? 'audio'}
         />
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-[var(--text-primary)] truncate">
-            {playback.currentItem ? playback.currentItem.title : 'Sin pista seleccionada'}
+          <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+            {playback.currentItem ? playback.currentItem.title : 'Sin reproducción activa'}
           </div>
-          <div className="text-xs text-[var(--text-secondary)] truncate">
-            {playback.currentItem ? playback.currentItem.subtitle : 'Biblioteca local'}
+          <div className="text-[11.5px] text-[var(--text-secondary)] truncate">
+            {playback.currentItem ? playback.currentItem.subtitle : 'Aureo Player · Local'}
           </div>
         </div>
         {hasItem && (
@@ -80,25 +85,27 @@ export function BottomPlayerBar({
             type="button"
             onClick={onToggleFavorite}
             aria-label={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-            className="p-1.5 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+            className="p-1.5 rounded-full hover:bg-[var(--surface-hover)] cursor-pointer shrink-0 flex items-center gap-1"
           >
-            <Heart
-              size={16}
-              className={isFavorite ? 'fill-current' : ''}
-              style={isFavorite ? { color: 'var(--aureo-accent)' } : undefined}
-            />
+            {isFavorite ? (
+              <span className="w-4 h-4 rounded-full bg-emerald-500 text-black flex items-center justify-center">
+                <Check size={10} strokeWidth={3} />
+              </span>
+            ) : (
+              <Heart size={15} className="text-[var(--text-secondary)]" />
+            )}
           </button>
         )}
       </div>
 
-      {/* Transport + progress */}
-      <div className="flex flex-col items-center justify-center gap-1.5 min-w-0">
+      {/* Center: transport + seek bar matching reference */}
+      <div className="flex flex-col items-center justify-center gap-1 min-w-0">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onToggleShuffle}
             aria-label="Aleatorio"
-            className="p-1.5 rounded transition-colors cursor-pointer"
+            className="p-1 rounded transition-colors cursor-pointer"
             style={
               playback.shuffle
                 ? { color: 'var(--aureo-accent)' }
@@ -113,19 +120,26 @@ export function BottomPlayerBar({
             onClick={onPrev}
             disabled={!hasItem}
             aria-label="Anterior"
-            className="p-1.5 rounded text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-35 disabled:cursor-default cursor-pointer"
+            className="p-1 rounded text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-35 disabled:cursor-default cursor-pointer"
           >
-            <SkipBack size={18} />
+            <SkipBack size={17} />
           </button>
 
           <button
             type="button"
             onClick={onTogglePlay}
             aria-label={playback.isPlaying ? 'Pausar' : 'Reproducir'}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-white transition-opacity hover:opacity-90 cursor-pointer"
-            style={{ backgroundColor: 'var(--aureo-accent)' }}
+            className="w-9 h-9 rounded-full flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer"
+            style={{
+              backgroundColor: 'var(--aureo-accent-soft)',
+              color: 'var(--aureo-on-accent)',
+            }}
           >
-            {playback.isPlaying ? <Pause size={17} /> : <Play size={17} className="translate-x-[1px]" />}
+            {playback.isPlaying ? (
+              <Pause size={17} fill="currentColor" />
+            ) : (
+              <Play size={17} fill="currentColor" className="translate-x-[1px]" />
+            )}
           </button>
 
           <button
@@ -133,16 +147,16 @@ export function BottomPlayerBar({
             onClick={onNext}
             disabled={!hasItem}
             aria-label="Siguiente"
-            className="p-1.5 rounded text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-35 disabled:cursor-default cursor-pointer"
+            className="p-1 rounded text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-35 disabled:cursor-default cursor-pointer"
           >
-            <SkipForward size={18} />
+            <SkipForward size={17} />
           </button>
 
           <button
             type="button"
             onClick={onCycleRepeat}
             aria-label="Repetir"
-            className="p-1.5 rounded transition-colors cursor-pointer"
+            className="p-1 rounded transition-colors cursor-pointer"
             style={
               playback.repeatMode !== 'off'
                 ? { color: 'var(--aureo-accent)' }
@@ -153,8 +167,8 @@ export function BottomPlayerBar({
           </button>
         </div>
 
-        <div className="w-full max-w-lg flex items-center gap-2.5">
-          <span className="text-[11px] tabular-nums text-[var(--text-muted)] w-10 text-right shrink-0">
+        <div className="w-full max-w-xl flex items-center gap-2.5">
+          <span className="text-[11px] tabular-nums text-[var(--text-muted)] w-9 text-right shrink-0">
             {formatTime(playback.positionMs)}
           </span>
           <input
@@ -167,24 +181,14 @@ export function BottomPlayerBar({
             aria-label="Progreso de reproducción"
             className="aureo-range flex-1 min-w-0 disabled:opacity-40"
           />
-          <span className="text-[11px] tabular-nums text-[var(--text-muted)] w-10 shrink-0">
+          <span className="text-[11px] tabular-nums text-[var(--text-muted)] w-9 shrink-0">
             {formatTime(playback.durationMs)}
           </span>
         </div>
       </div>
 
-      {/* Tools + volume */}
-      <div className="flex items-center justify-end gap-2 min-w-0">
-        <button
-          type="button"
-          onClick={onOpenEqualizer}
-          title="Ecualizador"
-          aria-label="Abrir ecualizador"
-          className="hidden sm:flex p-1.5 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
-        >
-          <SlidersHorizontal size={16} />
-        </button>
-
+      {/* Right: compact utility controls */}
+      <div className="flex items-center justify-end gap-1.5 min-w-0">
         <button
           type="button"
           onClick={() => onToggleRightPanel('lyrics')}
@@ -197,13 +201,13 @@ export function BottomPlayerBar({
               : { color: 'var(--text-secondary)' }
           }
         >
-          <MessageSquareText size={16} />
+          <MessageSquareText size={15} />
         </button>
 
         <button
           type="button"
           onClick={() => onToggleRightPanel('queue')}
-          title="Cola"
+          title="Cola de reproducción"
           aria-label="Mostrar cola"
           className="hidden md:flex p-1.5 rounded hover:bg-[var(--surface-hover)] cursor-pointer"
           style={
@@ -212,17 +216,42 @@ export function BottomPlayerBar({
               : { color: 'var(--text-secondary)' }
           }
         >
-          <ListOrdered size={16} />
+          <ListOrdered size={15} />
         </button>
 
-        <div className="flex items-center gap-1.5 pl-1 w-28 sm:w-32 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenEqualizer}
+          title="Ecualizador"
+          aria-label="Abrir ecualizador"
+          className="hidden sm:flex p-1.5 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+        >
+          <SlidersHorizontal size={15} />
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenSleepTimer}
+          title="Temporizador de apagado"
+          aria-label="Temporizador de apagado"
+          className="hidden sm:flex p-1.5 rounded hover:bg-[var(--surface-hover)] cursor-pointer"
+          style={
+            playback.sleepTimer.active
+              ? { color: 'var(--aureo-accent)' }
+              : { color: 'var(--text-secondary)' }
+          }
+        >
+          <Clock size={15} />
+        </button>
+
+        <div className="flex items-center gap-1.5 pl-1 w-24 sm:w-28 shrink-0">
           <button
             type="button"
             onClick={onToggleMute}
             aria-label={playback.muted ? 'Activar sonido' : 'Silenciar'}
-            className="p-1.5 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+            className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
           >
-            {effectiveVol === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            {effectiveVol === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
           </button>
           <input
             type="range"
@@ -235,6 +264,21 @@ export function BottomPlayerBar({
             className="aureo-range flex-1 min-w-0"
           />
         </div>
+
+        <button
+          type="button"
+          onClick={() => onToggleRightPanel('now')}
+          title="Mostrar u ocultar panel derecho"
+          aria-label="Mostrar u ocultar panel de vista actual"
+          className="hidden md:flex p-1.5 rounded hover:bg-[var(--surface-hover)] cursor-pointer"
+          style={
+            rightPanelOpen && rightPanelTab === 'now'
+              ? { color: 'var(--aureo-accent)' }
+              : { color: 'var(--text-secondary)' }
+          }
+        >
+          <Maximize2 size={14} />
+        </button>
       </div>
     </footer>
   );

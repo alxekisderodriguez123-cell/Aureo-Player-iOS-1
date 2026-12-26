@@ -6,10 +6,11 @@ export type NavSection =
   | 'artists'
   | 'videos'
   | 'playlists'
+  | 'youtube'
   | 'equalizer'
   | 'settings';
 
-export type RightPanelTab = 'queue' | 'lyrics';
+export type RightPanelTab = 'now' | 'queue' | 'lyrics';
 
 export type VisualizerMode =
   | 'spectrum'
@@ -181,6 +182,9 @@ export interface DesktopSettings {
   rightPanelOpen: boolean;
   rightPanelTab: RightPanelTab;
   sidebarCollapsed: boolean;
+  sidebarLibraryTab: 'songs' | 'albums' | 'artists';
+  sidebarSortMode: 'recent' | 'title';
+  youtubeFallbackMode: 'confirm' | 'auto';
 }
 
 export interface BackendCommandResult<T> {

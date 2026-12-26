@@ -1,30 +1,60 @@
-import { Disc3 } from 'lucide-react';
+import { Disc3, Music2, UserRound } from 'lucide-react';
 import React from 'react';
 import { CoverArt } from '../components/common/CoverArt';
 import { EmptyState } from '../components/common/EmptyState';
 import { formatTime } from '../constants/presets';
-import { AlbumSummary, AudioTrack } from '../types';
+import { AlbumSummary, AudioTrack, NavSection } from '../types';
 
 interface AlbumsScreenProps {
   albums: AlbumSummary[];
+  onNavigateTab: (section: NavSection) => void;
   onPlayTrack: (track: AudioTrack) => void;
   onRequestScan: () => void;
 }
 
 export function AlbumsScreen({
   albums,
+  onNavigateTab,
   onPlayTrack,
   onRequestScan,
 }: AlbumsScreenProps) {
   return (
-    <div className="p-6 max-w-6xl mx-auto flex flex-col gap-5">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-          Álbumes
-        </h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-0.5 tabular-nums">
-          {albums.length} álbum(es)
-        </p>
+    <div className="p-5 max-w-[1280px] mx-auto flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+            Álbumes
+          </h1>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5 tabular-nums">
+            {albums.length} álbum(es)
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1 p-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-frame)]">
+          <button
+            type="button"
+            onClick={() => onNavigateTab('songs')}
+            className="h-7 px-3 rounded-full text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer"
+          >
+            <Music2 size={13} />
+            Canciones
+          </button>
+          <button
+            type="button"
+            className="h-7 px-3 rounded-full text-xs font-semibold bg-[var(--surface-active)] text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer"
+          >
+            <Disc3 size={13} />
+            Álbumes
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('artists')}
+            className="h-7 px-3 rounded-full text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer"
+          >
+            <UserRound size={13} />
+            Artistas
+          </button>
+        </div>
       </div>
 
       {albums.length === 0 ? (
@@ -42,7 +72,7 @@ export function AlbumsScreen({
               key={album.id}
               type="button"
               onClick={() => album.tracks[0] && onPlayTrack(album.tracks[0])}
-              className="p-3 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-hover)] text-left transition-colors cursor-pointer flex flex-col gap-2.5"
+              className="p-3 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-hover)] text-left transition-colors cursor-pointer flex flex-col gap-2.5"
             >
               <CoverArt src={album.coverUrl} alt={album.name} size="lg" />
               <div className="min-w-0">

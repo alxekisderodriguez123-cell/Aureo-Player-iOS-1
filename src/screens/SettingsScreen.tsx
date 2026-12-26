@@ -1,13 +1,21 @@
-import { RotateCcw } from 'lucide-react';
+import { CopyCheck, RotateCcw } from 'lucide-react';
 import React from 'react';
 import { ACCENT_OPTIONS } from '../constants/presets';
-import { DesktopSettings, RuntimeStatus, ThemeMode } from '../types';
+import {
+  DesktopSettings,
+  QueueBehavior,
+  RuntimeStatus,
+  ThemeMode,
+  VideoResizeMode,
+} from '../types';
 
 interface SettingsScreenProps {
   settings: DesktopSettings;
   runtime: RuntimeStatus;
+  excludedPaths: string[];
   onUpdateSettings: (patch: Partial<DesktopSettings>) => void;
   onResetSettings: () => void;
+  onCheckDuplicates: () => void;
 }
 
 function ToggleRow({
@@ -50,8 +58,10 @@ function ToggleRow({
 export function SettingsScreen({
   settings,
   runtime,
+  excludedPaths,
   onUpdateSettings,
   onResetSettings,
+  onCheckDuplicates,
 }: SettingsScreenProps) {
   const themeChoices: Array<{ id: ThemeMode; label: string }> = [
     { id: 'dark', label: 'Oscuro' },
@@ -60,14 +70,14 @@ export function SettingsScreen({
   ];
 
   return (
-    <div className="p-6 max-w-4xl mx-auto flex flex-col gap-6">
+    <div className="p-5 max-w-4xl mx-auto flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-[var(--text-primary)] tracking-tight">
             Ajustes
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-            Apariencia ligera, reproducción y preferencias de escritorio.
+            Configuración de apariencia, reproducción, vídeo, biblioteca y letras.
           </p>
         </div>
 
@@ -82,16 +92,16 @@ export function SettingsScreen({
       </div>
 
       {/* Theme & accent */}
-      <section className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-elevated)] p-5 flex flex-col gap-4">
+      <section className="rounded-xl border border-[var(--surface-border)] bg-[var(--surface-elevated)] p-5 flex flex-col gap-4">
         <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">
-          Apariencia
+          Apariencia y rendimiento
         </h2>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-medium text-[var(--text-primary)]">Tema</div>
             <div className="text-xs text-[var(--text-secondary)]">
-              Colores sólidos de alto contraste sin desenfoques ni transparencias costosas.
+              Superficies sólidas de alto contraste sin desenfoques ni cristal.
             </div>
           </div>
           <div className="flex items-center gap-1 bg-[var(--surface-frame)] p-1 rounded-md border border-[var(--surface-border)]">
@@ -147,7 +157,7 @@ export function SettingsScreen({
         <div className="border-t border-[var(--surface-border)] pt-1">
           <ToggleRow
             title="Colores ambientales de portada"
-            description="Extrae un acento ligero desde la portada activa mediante muestreo reducido."
+            description="Extrae un acento ligero desde la portada activa."
             checked={settings.ambientCoverColors}
             onToggle={() =>
               onUpdateSettings({ ambientCoverColors: !settings.ambientCoverColors })
@@ -155,13 +165,13 @@ export function SettingsScreen({
           />
           <ToggleRow
             title="Reducir animaciones"
-            description="Desactiva transiciones breves para equipos modestos o preferencia de accesibilidad."
+            description="Desactiva transiciones breves para equipos modestos."
             checked={settings.reducedMotion}
             onToggle={() => onUpdateSettings({ reducedMotion: !settings.reducedMotion })}
           />
           <ToggleRow
             title="Visualizador de audio"
-            description="Desactívalo para ahorrar CPU y GPU cuando no necesites análisis en pantalla."
+            description="Desactívalo para ahorrar CPU y GPU cuando no se necesite."
             checked={settings.visualizerEnabled}
             onToggle={() =>
               onUpdateSettings({ visualizerEnabled: !settings.visualizerEnabled })
@@ -170,14 +180,14 @@ export function SettingsScreen({
         </div>
       </section>
 
-      {/* Playback */}
-      <section className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-elevated)] p-5">
+      {/* Playback & Lyrics */}
+      <section className="rounded-xl border border-[var(--surface-border)] bg-[var(--surface-elevated)] p-5">
         <h2 className="font-display text-sm font-semibold text-[var(--text-primary)] mb-2">
           Reproducción y letras
         </h2>
         <ToggleRow
           title="Reproducción sin pausas (gapless)"
-          description="Se aplicará sobre el pipeline GStreamer en la Fase 3."
+          description="Se aplicará sobre GStreamer en la Fase 3."
           checked={settings.gaplessPlayback}
           onToggle={() =>
             onUpdateSettings({ gaplessPlayback: !settings.gaplessPlayback })
@@ -202,6 +212,40 @@ export function SettingsScreen({
             className="aureo-range w-40"
           />
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-4 py-3 border-b border-[var(--surface-border)]">
+          <div>
+            <div className="text-sm font-medium text-[var(--text-primary)]">
+              Comportamiento de cola
+            </div>
+            <div className="text-xs text-[var(--text-secondary)]">
+              Al reproducir una canción desde una lista.
+            </div>
+          </div>
+          <select
+            value={settings.queueBehavior}
+            onChange={(e) =>
+              onUpdateSettings({ queueBehavior: e.target.value as QueueBehavior })
+            }
+            className="h-8 px-2.5 rounded-md border border-[var(--surface-border)] bg-[var(--surface-frame)] text-xs text-[var(--text-primary)]"
+          >
+            <option value="replace">Reemplazar cola con la lista</option>
+            <option value="next">Insertar solo la pista elegida</option>
+          </select>
+        </div>
+        <ToggleRow
+          title="Reanudar sesión al iniciar"
+          description="Restaura la última cola y posición guardada."
+          checked={settings.resumeOnStart}
+          onToggle={() => onUpdateSettings({ resumeOnStart: !settings.resumeOnStart })}
+        />
+        <ToggleRow
+          title="Escaneo automático al iniciar"
+          description="Detecta cambios en tus carpetas vigiladas al abrir la app."
+          checked={settings.autoScanOnStart}
+          onToggle={() =>
+            onUpdateSettings({ autoScanOnStart: !settings.autoScanOnStart })
+          }
+        />
         <ToggleRow
           title="Desplazamiento automático de letras"
           description="Sigue la línea activa al reproducir archivos .lrc o etiquetas SYLT."
@@ -212,16 +256,117 @@ export function SettingsScreen({
         />
         <ToggleRow
           title="Resaltado karaoke por palabra"
-          description="Muestra progreso palabra por palabra cuando el LRC incluye marcas temporales."
+          description="Anima palabra por palabra cuando el LRC incluye marcas."
           checked={settings.lyricsKaraoke}
           onToggle={() =>
             onUpdateSettings({ lyricsKaraoke: !settings.lyricsKaraoke })
           }
         />
+        <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+          <div>
+            <div className="text-sm font-medium text-[var(--text-primary)]">
+              Tamaño de letras ({Math.round(settings.lyricsFontScale * 100)}%)
+            </div>
+            <div className="text-xs text-[var(--text-secondary)]">
+              Escala de fuente en el panel de letras sincronizadas.
+            </div>
+          </div>
+          <input
+            type="range"
+            min={0.85}
+            max={1.35}
+            step={0.05}
+            value={settings.lyricsFontScale}
+            onChange={(e) =>
+              onUpdateSettings({ lyricsFontScale: Number(e.target.value) })
+            }
+            className="aureo-range w-40"
+          />
+        </div>
       </section>
 
-      {/* Desktop integration status */}
-      <section className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-elevated)] p-5">
+      {/* Video, Library & YouTube */}
+      <section className="rounded-xl border border-[var(--surface-border)] bg-[var(--surface-elevated)] p-5">
+        <h2 className="font-display text-sm font-semibold text-[var(--text-primary)] mb-2">
+          Vídeo, biblioteca y YouTube
+        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-4 py-3 border-b border-[var(--surface-border)]">
+          <div>
+            <div className="text-sm font-medium text-[var(--text-primary)]">
+              Ajuste de vídeo
+            </div>
+            <div className="text-xs text-[var(--text-secondary)]">
+              Equivalente al modo de escala del reproductor Android.
+            </div>
+          </div>
+          <select
+            value={settings.videoResizeMode}
+            onChange={(e) =>
+              onUpdateSettings({ videoResizeMode: e.target.value as VideoResizeMode })
+            }
+            className="h-8 px-2.5 rounded-md border border-[var(--surface-border)] bg-[var(--surface-frame)] text-xs text-[var(--text-primary)]"
+          >
+            <option value="fit">Ajustar</option>
+            <option value="fill">Rellenar</option>
+            <option value="zoom">Adaptar</option>
+          </select>
+        </div>
+        <ToggleRow
+          title="Continuar audio de vídeo en segundo plano"
+          description="Permite minimizar el vídeo manteniendo solo el audio."
+          checked={settings.continueVideoAudioInBackground}
+          onToggle={() =>
+            onUpdateSettings({
+              continueVideoAudioInBackground: !settings.continueVideoAudioInBackground,
+            })
+          }
+        />
+        <div className="flex flex-wrap items-center justify-between gap-4 py-3 border-b border-[var(--surface-border)]">
+          <div>
+            <div className="text-sm font-medium text-[var(--text-primary)]">
+              Búsqueda alternativa en YouTube
+            </div>
+            <div className="text-xs text-[var(--text-secondary)]">
+              Qué hacer cuando una búsqueda local no tiene coincidencias.
+            </div>
+          </div>
+          <select
+            value={settings.youtubeFallbackMode}
+            onChange={(e) =>
+              onUpdateSettings({
+                youtubeFallbackMode: e.target.value as 'confirm' | 'auto',
+              })
+            }
+            className="h-8 px-2.5 rounded-md border border-[var(--surface-border)] bg-[var(--surface-frame)] text-xs text-[var(--text-primary)]"
+          >
+            <option value="confirm">Confirmar antes de buscar</option>
+            <option value="auto">Búsqueda automática</option>
+          </select>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4 py-3 border-b border-[var(--surface-border)]">
+          <div>
+            <div className="text-sm font-medium text-[var(--text-primary)]">
+              Carpetas excluidas
+            </div>
+            <div className="text-xs text-[var(--text-secondary)]">
+              {excludedPaths.length === 0
+                ? 'Ninguna ruta excluida todavía (se gestionará en SQLite en Fase 2).'
+                : `${excludedPaths.length} ruta(s) excluida(s).`}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onCheckDuplicates}
+            className="h-8 px-3 rounded-md border border-[var(--surface-border)] bg-[var(--surface-frame)] hover:bg-[var(--surface-hover)] text-xs font-medium text-[var(--text-primary)] flex items-center gap-1.5 cursor-pointer"
+          >
+            <CopyCheck size={14} />
+            Buscar duplicados
+          </button>
+        </div>
+      </section>
+
+      {/* Backend status */}
+      <section className="rounded-xl border border-[var(--surface-border)] bg-[var(--surface-elevated)] p-5">
         <h2 className="font-display text-sm font-semibold text-[var(--text-primary)] mb-3">
           Estado del backend nativo
         </h2>

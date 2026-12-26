@@ -4,6 +4,7 @@ export const APP_NAME = 'Aureo Player';
 export const APP_SUBTITLE = 'Escritorio Linux';
 
 export const ACCENT_OPTIONS: AccentOption[] = [
+  { id: 'gold', label: 'Oro Aureo', primary: '#E2B45E', secondary: '#F0CF8E' },
   { id: 'sky', label: 'Azul Aureo', primary: '#3FA9FF', secondary: '#7CE8FF' },
   { id: 'indigo', label: 'Índigo', primary: '#6366F1', secondary: '#A5B4FC' },
   { id: 'violet', label: 'Violeta', primary: '#8B5CF6', secondary: '#C4B5FD' },
@@ -36,7 +37,7 @@ export const VISUALIZER_MODES: Array<{ id: VisualizerMode; label: string }> = [
 
 export const DEFAULT_SETTINGS: DesktopSettings = {
   themeMode: 'dark',
-  accentId: 'sky',
+  accentId: 'gold',
   ambientCoverColors: true,
   reducedMotion: false,
   visualizerEnabled: true,
@@ -52,9 +53,12 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   autoScanOnStart: true,
   continueVideoAudioInBackground: false,
   videoResizeMode: 'fit',
-  rightPanelOpen: false,
-  rightPanelTab: 'queue',
+  rightPanelOpen: true,
+  rightPanelTab: 'now',
   sidebarCollapsed: false,
+  sidebarLibraryTab: 'songs',
+  sidebarSortMode: 'recent',
+  youtubeFallbackMode: 'confirm',
 };
 
 export const DEFAULT_EQUALIZER: EqualizerConfig = {

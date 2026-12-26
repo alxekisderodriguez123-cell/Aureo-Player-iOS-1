@@ -7,34 +7,42 @@
     --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-    /* Aureo accent (updated dynamically from user preference) */
-    --aureo-accent: #3fa9ff;
-    --aureo-accent-soft: #7ce8ff;
-    --aureo-accent-tint: rgba(63, 169, 255, 0.14);
+    /* Aureo warm gold default accent (updated dynamically from user preference) */
+    --aureo-accent: #e2b45e;
+    --aureo-accent-soft: #f0cf8e;
+    --aureo-accent-tint: rgba(226, 180, 94, 0.14);
+    --aureo-accent-border: rgba(226, 180, 94, 0.42);
+    --aureo-on-accent: #14120d;
 
     /* Solid light theme surfaces */
-    --surface-frame: #eef1f5;
-    --surface-main: #f8fafc;
+    --surface-outer: #e5e7eb;
+    --surface-frame: #f1f3f5;
+    --surface-main: #f8f9fb;
     --surface-elevated: #ffffff;
-    --surface-hover: #e9eef5;
-    --surface-active: #dfe7f2;
-    --surface-border: #d5dde7;
-    --text-primary: #0f172a;
-    --text-secondary: #475569;
-    --text-muted: #64748b;
+    --surface-hover: #eceff4;
+    --surface-active: #e2e6ee;
+    --surface-border: #d2d7e0;
+    --hero-bg-start: #f4ebd8;
+    --hero-bg-end: #eceef2;
+    --text-primary: #111318;
+    --text-secondary: #4a5260;
+    --text-muted: #687283;
   }
 
   .dark {
-    /* Solid dark desktop surfaces (zero translucency, zero blur) */
-    --surface-frame: #0b0d10;
-    --surface-main: #12151a;
-    --surface-elevated: #181c23;
-    --surface-hover: #212630;
-    --surface-active: #272e3a;
-    --surface-border: #252b36;
-    --text-primary: #f1f5f9;
-    --text-secondary: #9aa5b4;
-    --text-muted: #6d7889;
+    /* Solid deep graphite surfaces matching Aureo reference (zero blur, zero glass) */
+    --surface-outer: #090a0c;
+    --surface-frame: #111317;
+    --surface-main: #14161b;
+    --surface-elevated: #1b1e24;
+    --surface-hover: #232730;
+    --surface-active: #2a2f3a;
+    --surface-border: #252932;
+    --hero-bg-start: #2e2518;
+    --hero-bg-end: #17191e;
+    --text-primary: #f3f4f6;
+    --text-secondary: #9da6b5;
+    --text-muted: #6f7887;
   }
 
   html,
@@ -47,7 +55,7 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: var(--surface-frame);
+    background-color: var(--surface-outer);
     color: var(--text-primary);
     overflow: hidden;
   }
@@ -65,15 +73,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Minimal solid scrollbars optimized for desktop */
+/* Flat solid hero gradient (pure CSS gradient, zero blur/filters) */
+.aureo-hero-surface {
+  background: linear-gradient(125deg, var(--hero-bg-start) 0%, var(--surface-elevated) 56%, var(--hero-bg-end) 100%);
+}
+
+/* Minimal solid scrollbars */
 .aureo-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--surface-border) transparent;
 }
 
 .aureo-scroll::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 .aureo-scroll::-webkit-scrollbar-track {
@@ -89,7 +102,7 @@
   background-color: var(--text-muted);
 }
 
-/* Flat accessible range slider (seek, volume, EQ bands) */
+/* Flat accessible range slider */
 input[type="range"].aureo-range {
   -webkit-appearance: none;
   appearance: none;
@@ -115,7 +128,7 @@ input[type="range"].aureo-range::-webkit-slider-thumb {
   width: 12px;
   height: 12px;
   border-radius: 999px;
-  background: var(--text-primary);
+  background: var(--aureo-accent-soft);
   border: 2px solid var(--aureo-accent);
   margin-top: -4px;
 }
@@ -130,11 +143,11 @@ input[type="range"].aureo-range::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 999px;
-  background: var(--text-primary);
+  background: var(--aureo-accent-soft);
   border: 2px solid var(--aureo-accent);
 }
 
-/* Discrete transitions disabled under reduced-motion preference */
+/* Discrete transitions disabled under reduced motion */
 [data-reduced-motion="on"] *,
 [data-reduced-motion="on"] *::before,
 [data-reduced-motion="on"] *::after {

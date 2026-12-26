@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EMPTY_LIBRARY, tauriBridge } from './api/tauriBridge';
+import { SleepTimerDialog } from './components/common/SleepTimerDialog';
 import { BottomPlayerBar } from './components/layout/BottomPlayerBar';
 import { RightPanel } from './components/layout/RightPanel';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
-import { ACCENT_OPTIONS } from './constants/presets';
+import { ACCENT_OPTIONS, formatTime } from './constants/presets';
 import { useDesktopPreferences } from './hooks/useDesktopPreferences';
 import { AlbumsScreen } from './screens/AlbumsScreen';
 import { ArtistsScreen } from './screens/ArtistsScreen';
@@ -15,6 +16,7 @@ import { PlaylistsScreen } from './screens/PlaylistsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { SongsScreen } from './screens/SongsScreen';
 import { VideosScreen } from './screens/VideosScreen';
+import { YouTubeScreen } from './screens/YouTubeScreen';
 import {
   AlbumSummary,
   ArtistSummary,
@@ -23,6 +25,7 @@ import {
   LyricLine,
   NavSection,
   PlaybackState,
+  QueueItem,
   RightPanelTab,
   RuntimeStatus,
   VideoMediaItem,
@@ -54,7 +57,9 @@ export default function App() {
   const [history, setHistory] = useState<NavSection[]>(['home']);
   const [historyIdx, setHistoryIdx] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [sleepDialogOpen, setSleepDialogOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [runtime, setRuntime] = useState<RuntimeStatus>({
@@ -84,7 +89,7 @@ export default function App() {
     }, 3200);
   }, []);
 
-  // Apply theme, accent, and reduced-motion tokens directly to <html>
+  // Apply solid theme, Aureo accent tokens, and reduced motion
   useEffect(() => {
     const root = document.documentElement;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -101,10 +106,23 @@ export default function App() {
     root.style.setProperty('--aureo-accent', accent.primary);
     root.style.setProperty('--aureo-accent-soft', accent.secondary);
     root.style.setProperty('--aureo-accent-tint', `${accent.primary}22`);
+    root.style.setProperty('--aureo-accent-border', `${accent.primary}66`);
+    root.style.setProperty(
+      '--aureo-on-accent',
+      accent.id === 'gold' || accent.id === 'amber' || accent.id === 'slate'
+        ? '#14120d'
+        : '#ffffff'
+    );
     root.dataset.reducedMotion = settings.reducedMotion ? 'on' : 'off';
 
     return () => mq.removeEventListener('change', applyTheme);
-  }, [settings.themeMode, settings.reducedMotion, accent.primary, accent.secondary]);
+  }, [
+    settings.themeMode,
+    settings.reducedMotion,
+    accent.id,
+    accent.primary,
+    accent.secondary,
+  ]);
 
   // Query Tauri runtime & subscribe to visualizer frames when available
   useEffect(() => {
@@ -115,12 +133,14 @@ export default function App() {
       if (active) setRuntime(status);
     });
 
-    void tauriBridge.onVisualizerFrame((frame) => {
-      visualizerFrameRef.current = frame;
-    }).then((fn) => {
-      if (active) unlisten = fn;
-      else fn();
-    });
+    void tauriBridge
+      .onVisualizerFrame((frame) => {
+        visualizerFrameRef.current = frame;
+      })
+      .then((fn) => {
+        if (active) unlisten = fn;
+        else fn();
+      });
 
     return () => {
       active = false;
@@ -130,6 +150,42 @@ export default function App() {
       }
     };
   }, []);
+
+  // Real sleep timer countdown
+  useEffect(() => {
+    if (!playback.sleepTimer.active) return;
+    const timer = window.setInterval(() => {
+      setPlayback((prev) => {
+        if (!prev.sleepTimer.active) return prev;
+        if (prev.sleepTimer.remainingSeconds <= 1) {
+          void tauriBridge.playbackStop();
+          return {
+            ...prev,
+            isPlaying: false,
+            sleepTimer: { active: false, totalMinutes: 0, remainingSeconds: 0 },
+          };
+        }
+        return {
+          ...prev,
+          sleepTimer: {
+            ...prev.sleepTimer,
+            remainingSeconds: prev.sleepTimer.remainingSeconds - 1,
+          },
+        };
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [playback.sleepTimer.active]);
+
+  // Close SleepTimer modal with Escape
+  useEffect(() => {
+    if (!sleepDialogOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSleepDialogOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sleepDialogOpen]);
 
   const navigate = useCallback(
     (section: NavSection) => {
@@ -143,6 +199,11 @@ export default function App() {
     },
     [historyIdx]
   );
+
+  const openFavoritesView = () => {
+    setOnlyFavorites(true);
+    navigate('songs');
+  };
 
   const goBack = () => setHistoryIdx((i) => Math.max(0, i - 1));
   const goForward = () =>
@@ -160,6 +221,13 @@ export default function App() {
     () => new Set(library.favoriteIds),
     [library.favoriteIds]
   );
+
+  const currentTrack = useMemo(() => {
+    if (!playback.currentItem || playback.currentItem.kind !== 'audio') {
+      return null;
+    }
+    return library.tracks.find((t) => t.id === playback.currentItem?.id) ?? null;
+  }, [library.tracks, playback.currentItem]);
 
   const albums = useMemo<AlbumSummary[]>(() => {
     const map = new Map<string, AlbumSummary>();
@@ -232,6 +300,12 @@ export default function App() {
     });
   };
 
+  const handleCheckDuplicates = () => {
+    notify(
+      'La detección de duplicados sobre SQLite se habilitará al conectar el escáner nativo (Fase 2).'
+    );
+  };
+
   const handlePlayTrack = (track: AudioTrack) => {
     void tauriBridge.playbackPlay(track.filePath).then((res) => {
       if (!res.ok) {
@@ -248,6 +322,50 @@ export default function App() {
     });
   };
 
+  const handleAddToQueue = (track: AudioTrack) => {
+    const item: QueueItem = {
+      id: track.id,
+      kind: 'audio',
+      title: track.title,
+      subtitle: track.artist || 'Artista desconocido',
+      durationMs: track.durationMs,
+      filePath: track.filePath,
+      coverUrl: track.coverUrl,
+    };
+    setPlayback((prev) => ({ ...prev, queue: [...prev.queue, item] }));
+    notify(`"${track.title}" añadida a la cola.`);
+  };
+
+  const handleMoveQueueItem = (fromIdx: number, toIdx: number) => {
+    setPlayback((prev) => {
+      if (toIdx < 0 || toIdx >= prev.queue.length) return prev;
+      const next = [...prev.queue];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return { ...prev, queue: next };
+    });
+  };
+
+  const handleSaveQueueAsPlaylist = () => {
+    if (playback.queue.length === 0) return;
+    const name = `Cola (${playback.queue.length})`;
+    setLibrary((prev) => ({
+      ...prev,
+      playlists: [
+        {
+          id: `queue-${Date.now()}`,
+          name,
+          createdAt: Date.now(),
+          trackIds: playback.queue
+            .filter((q) => q.kind === 'audio')
+            .map((q) => q.id),
+        },
+        ...prev.playlists,
+      ],
+    }));
+    notify(`Playlist "${name}" creada en sesión (persistencia SQLite en Fase 2).`);
+  };
+
   const handleToggleFavorite = (trackId: string) => {
     setLibrary((prev) => {
       const exists = prev.favoriteIds.includes(trackId);
@@ -261,15 +379,17 @@ export default function App() {
   };
 
   const handleCreatePlaylist = (name: string) => {
-    const created = {
-      id: `local-${Date.now()}`,
-      name,
-      createdAt: Date.now(),
-      trackIds: [],
-    };
     setLibrary((prev) => ({
       ...prev,
-      playlists: [created, ...prev.playlists],
+      playlists: [
+        {
+          id: `local-${Date.now()}`,
+          name,
+          createdAt: Date.now(),
+          trackIds: [],
+        },
+        ...prev.playlists,
+      ],
     }));
     notify(`Playlist "${name}" creada en sesión (persistencia SQLite en Fase 2).`);
   };
@@ -279,6 +399,26 @@ export default function App() {
       ...prev,
       playlists: prev.playlists.filter((p) => p.id !== id),
     }));
+  };
+
+  const handleSetSleepTimer = (minutes: number) => {
+    if (minutes <= 0) {
+      setPlayback((prev) => ({
+        ...prev,
+        sleepTimer: { active: false, totalMinutes: 0, remainingSeconds: 0 },
+      }));
+      notify('Temporizador de apagado desactivado.');
+      return;
+    }
+    setPlayback((prev) => ({
+      ...prev,
+      sleepTimer: {
+        active: true,
+        totalMinutes: minutes,
+        remainingSeconds: minutes * 60,
+      },
+    }));
+    notify(`Temporizador configurado para ${minutes} minutos.`);
   };
 
   const handleTogglePlay = () => {
@@ -295,13 +435,18 @@ export default function App() {
         return (
           <HomeScreen
             tracks={library.tracks}
-            videos={library.videos}
-            playlists={library.playlists}
-            favoriteIds={library.favoriteIds}
             historyIds={library.historyIds}
-            watchedFolders={library.watchedFolders}
+            favoriteIds={favoriteSet}
+            playback={playback}
+            currentTrack={currentTrack}
             onNavigate={navigate}
+            onSelectFavorites={openFavoritesView}
             onPlayTrack={handlePlayTrack}
+            onTogglePlay={handleTogglePlay}
+            onToggleFavorite={handleToggleFavorite}
+            onAddToQueue={handleAddToQueue}
+            onOpenSleepTimer={() => setSleepDialogOpen(true)}
+            onOpenQueue={() => updateSettings({ rightPanelOpen: true, rightPanelTab: 'queue' })}
             onRequestScan={handleRequestScan}
           />
         );
@@ -327,15 +472,20 @@ export default function App() {
             currentTrackId={playback.currentItem?.id ?? null}
             isPlaying={playback.isPlaying}
             favoriteIds={favoriteSet}
+            onlyFavorites={onlyFavorites}
+            onToggleOnlyFavorites={() => setOnlyFavorites((v) => !v)}
+            onNavigateTab={navigate}
             onPlayTrack={handlePlayTrack}
             onToggleFavorite={handleToggleFavorite}
             onRequestScan={handleRequestScan}
+            onCheckDuplicates={handleCheckDuplicates}
           />
         );
       case 'albums':
         return (
           <AlbumsScreen
             albums={albums}
+            onNavigateTab={navigate}
             onPlayTrack={handlePlayTrack}
             onRequestScan={handleRequestScan}
           />
@@ -344,6 +494,7 @@ export default function App() {
         return (
           <ArtistsScreen
             artists={artists}
+            onNavigateTab={navigate}
             onPlayTrack={handlePlayTrack}
             onRequestScan={handleRequestScan}
           />
@@ -362,6 +513,14 @@ export default function App() {
             playlists={library.playlists}
             onCreatePlaylist={handleCreatePlaylist}
             onDeletePlaylist={handleDeletePlaylist}
+            onNotify={notify}
+          />
+        );
+      case 'youtube':
+        return (
+          <YouTubeScreen
+            initialQuery={searchQuery}
+            fallbackMode={settings.youtubeFallbackMode}
             onNotify={notify}
           />
         );
@@ -387,27 +546,48 @@ export default function App() {
           <SettingsScreen
             settings={settings}
             runtime={runtime}
+            excludedPaths={library.excludedPaths}
             onUpdateSettings={updateSettings}
             onResetSettings={resetSettings}
+            onCheckDuplicates={handleCheckDuplicates}
           />
         );
     }
   };
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[var(--surface-frame)] text-[var(--text-primary)] overflow-hidden">
-      <div className="flex-1 min-h-0 flex overflow-hidden">
+    <div className="h-screen w-screen flex flex-col bg-[var(--surface-outer)] text-[var(--text-primary)] overflow-hidden p-2 gap-2">
+      <div className="flex-1 min-h-0 flex gap-2 overflow-hidden">
         <Sidebar
           activeSection={activeSection}
-          onSelect={navigate}
+          onSelect={(sec) => {
+            if (sec === 'songs') setOnlyFavorites(false);
+            navigate(sec);
+          }}
+          onSelectFavorites={openFavoritesView}
           mobileOpen={mobileSidebarOpen}
           onCloseMobile={() => setMobileSidebarOpen(false)}
-          playlistCount={library.playlists.length}
-          trackCount={library.tracks.length}
+          libraryTab={settings.sidebarLibraryTab}
+          onChangeLibraryTab={(tab) => updateSettings({ sidebarLibraryTab: tab })}
+          sortMode={settings.sidebarSortMode}
+          onToggleSortMode={() =>
+            updateSettings({
+              sidebarSortMode:
+                settings.sidebarSortMode === 'recent' ? 'title' : 'recent',
+            })
+          }
+          tracks={library.tracks}
+          albums={albums}
+          artists={artists}
+          playlists={library.playlists}
+          favoriteCount={library.favoriteIds.length}
+          onPlayTrack={handlePlayTrack}
+          onOpenLibraryExpand={() => navigate('library')}
         />
 
-        <div className="flex-1 min-w-0 flex flex-col bg-[var(--surface-main)] overflow-hidden">
+        <div className="flex-1 min-w-0 flex flex-col gap-1.5 overflow-hidden">
           <TopBar
+            activeSection={activeSection}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             canGoBack={historyIdx > 0}
@@ -416,52 +596,78 @@ export default function App() {
             onGoForward={goForward}
             rightPanelOpen={settings.rightPanelOpen}
             rightPanelTab={settings.rightPanelTab}
+            sleepTimerActive={playback.sleepTimer.active}
+            sleepTimerLabel={formatTime(playback.sleepTimer.remainingSeconds * 1000)}
             onToggleRightPanel={toggleRightPanel}
             onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+            onNavigate={navigate}
+            onSelectFavorites={openFavoritesView}
+            onRequestScan={handleRequestScan}
+            onOpenSleepTimer={() => setSleepDialogOpen(true)}
           />
 
-          <main
-            className={`flex-1 min-h-0 ${
-              activeSection === 'songs' ? 'overflow-hidden' : 'overflow-y-auto aureo-scroll'
-            }`}
-          >
-            {renderSection()}
-          </main>
-        </div>
+          <div className="flex-1 min-h-0 flex gap-2 overflow-hidden">
+            <main
+              className={`flex-1 min-w-0 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-main)] ${
+                activeSection === 'songs'
+                  ? 'overflow-hidden'
+                  : 'overflow-y-auto aureo-scroll'
+              }`}
+            >
+              {renderSection()}
+            </main>
 
-        <RightPanel
-          open={settings.rightPanelOpen}
-          tab={settings.rightPanelTab}
-          onChangeTab={(tab) => updateSettings({ rightPanelTab: tab })}
-          onClose={() => updateSettings({ rightPanelOpen: false })}
-          queue={playback.queue}
-          queueIndex={playback.queueIndex}
-          lyrics={lyrics}
-          positionMs={playback.positionMs}
-          lyricsKaraoke={settings.lyricsKaraoke}
-          lyricsFontScale={settings.lyricsFontScale}
-          onJumpToQueueIndex={(idx) =>
-            setPlayback((prev) => ({
-              ...prev,
-              queueIndex: idx,
-              currentItem: prev.queue[idx] ?? null,
-            }))
-          }
-          onRemoveFromQueue={(idx) =>
-            setPlayback((prev) => ({
-              ...prev,
-              queue: prev.queue.filter((_, i) => i !== idx),
-            }))
-          }
-          onClearQueue={() =>
-            setPlayback((prev) => ({
-              ...prev,
-              queue: [],
-              queueIndex: -1,
-            }))
-          }
-          onSeekToMs={(ms) => setPlayback((prev) => ({ ...prev, positionMs: ms }))}
-        />
+            <RightPanel
+              open={settings.rightPanelOpen}
+              tab={settings.rightPanelTab}
+              onChangeTab={(tab) => updateSettings({ rightPanelTab: tab })}
+              onClose={() => updateSettings({ rightPanelOpen: false })}
+              playback={playback}
+              currentTrack={currentTrack}
+              isFavorite={
+                playback.currentItem
+                  ? favoriteSet.has(playback.currentItem.id)
+                  : false
+              }
+              onToggleFavorite={() => {
+                if (playback.currentItem) {
+                  handleToggleFavorite(playback.currentItem.id);
+                }
+              }}
+              lyrics={lyrics}
+              settings={settings}
+              equalizer={equalizer}
+              accentPrimary={accent.primary}
+              accentSecondary={accent.secondary}
+              frameRef={visualizerFrameRef}
+              onJumpToQueueIndex={(idx) =>
+                setPlayback((prev) => ({
+                  ...prev,
+                  queueIndex: idx,
+                  currentItem: prev.queue[idx] ?? null,
+                }))
+              }
+              onMoveQueueItem={handleMoveQueueItem}
+              onRemoveFromQueue={(idx) =>
+                setPlayback((prev) => ({
+                  ...prev,
+                  queue: prev.queue.filter((_, i) => i !== idx),
+                }))
+              }
+              onClearQueue={() =>
+                setPlayback((prev) => ({
+                  ...prev,
+                  queue: [],
+                  queueIndex: -1,
+                }))
+              }
+              onSaveQueueAsPlaylist={handleSaveQueueAsPlaylist}
+              onSeekToMs={(ms) =>
+                setPlayback((prev) => ({ ...prev, positionMs: ms }))
+              }
+            />
+          </div>
+        </div>
       </div>
 
       <BottomPlayerBar
@@ -507,12 +713,21 @@ export default function App() {
         }}
         onToggleRightPanel={toggleRightPanel}
         onOpenEqualizer={() => navigate('equalizer')}
+        onOpenSleepTimer={() => setSleepDialogOpen(true)}
+      />
+
+      <SleepTimerDialog
+        open={sleepDialogOpen}
+        active={playback.sleepTimer.active}
+        remainingSeconds={playback.sleepTimer.remainingSeconds}
+        onSelectMinutes={handleSetSleepTimer}
+        onClose={() => setSleepDialogOpen(false)}
       />
 
       {notice && (
         <div
           role="status"
-          className="fixed bottom-24 right-4 z-50 max-w-sm px-4 py-2.5 rounded-md border border-[var(--surface-border)] bg-[var(--surface-elevated)] text-xs font-medium text-[var(--text-primary)]"
+          className="fixed bottom-24 right-4 z-50 max-w-sm px-4 py-2.5 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-elevated)] text-xs font-medium text-[var(--text-primary)]"
         >
           {notice}
         </div>
