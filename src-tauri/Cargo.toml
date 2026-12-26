@@ -1,0 +1,18 @@
+[package]
+name = "aureo-player"
+version = "0.1.0"
+description = "Aureo Player — Reproductor de música y vídeo ligero para Linux Desktop"
+authors = ["XanderAI"]
+edition = "2021"
+
+[lib]
+name = "aureo_player_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

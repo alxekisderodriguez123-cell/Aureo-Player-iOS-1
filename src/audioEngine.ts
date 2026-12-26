@@ -145,7 +145,7 @@ class LumaAudioEngine {
       this.bassFilter.gain.setTargetAtTime(bassDb, now, 0.03);
     }
     if (this.wetGain) {
-      const wetAmt = config.enabled ? (config.effect3D / 100) * 0.42 : 0;
+      const wetAmt = config.enabled ? (config.spatialEffect / 100) * 0.42 : 0;
       this.wetGain.gain.setTargetAtTime(wetAmt, now, 0.03);
     }
   }

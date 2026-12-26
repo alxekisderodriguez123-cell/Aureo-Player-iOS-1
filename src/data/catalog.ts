@@ -1,4 +1,40 @@
-import { AccentOption, PlaylistItem, TrackItem, VideoMediaItem } from '../types';
+import { AccentOption } from '../types';
+
+interface LegacyLyricLine {
+  timeSec: number;
+  text: string;
+}
+
+interface TrackItem {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  durationSec: number;
+  coverUrl: string;
+  sourceType: 'synth' | 'file';
+  synthSeed?: number;
+  lyrics?: LegacyLyricLine[];
+  addedAt: number;
+}
+
+interface VideoMediaItem {
+  id: string;
+  title: string;
+  folder: string;
+  durationSec: number;
+  resolution: string;
+  sizeLabel: string;
+  posterUrl: string;
+  sourceType: 'generated' | 'file';
+}
+
+interface PlaylistItem {
+  id: string;
+  name: string;
+  accentGradient: string;
+  trackIds: string[];
+}
 
 export const ACCENT_OPTIONS: AccentOption[] = [
   { id: 'sky', label: 'Azul Luma', primary: '#3FA9FF', secondary: '#7CE8FF' },

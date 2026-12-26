@@ -79,10 +79,14 @@ export function parseLrcContent(content: string): LyricLine[] {
         : 0;
     const text = (match[4] || '').trim();
     if (text) {
-      lines.push({ timeSec: min * 60 + sec + msPart, text });
+      lines.push({
+        timeMs: Math.round((min * 60 + sec + msPart) * 1000),
+        text,
+        isSynchronized: true,
+      });
     }
   }
-  return lines.sort((a, b) => a.timeSec - b.timeSec);
+  return lines.sort((a, b) => a.timeMs - b.timeMs);
 }
 
 function decodeTextFrame(bytes: Uint8Array): string {
@@ -245,7 +249,11 @@ export async function parseAudioMetadata(file: File): Promise<ParsedAudioMeta> {
                 : rawLyrics
                     .split(/\r?\n/)
                     .filter((l) => l.trim().length > 0)
-                    .map((l, i) => ({ timeSec: i * 4, text: l.trim() }));
+                    .map((l, i) => ({
+                      timeMs: i * 4000,
+                      text: l.trim(),
+                      isSynchronized: false,
+                    }));
           }
         }
         offset += size;

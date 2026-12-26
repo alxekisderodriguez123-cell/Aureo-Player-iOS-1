@@ -3,27 +3,60 @@
 
 @layer base {
   :root {
-    --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
-    --font-sans: "DM Sans", system-ui, sans-serif;
-    --font-mono: "JetBrains Mono", monospace;
-    --luma-accent: #3fa9ff;
-    --luma-accent-2: #7ce8ff;
-    --luma-card-alpha: 0.72;
-    --luma-blur-row: 12px;
-    --luma-blur-card: 22px;
-    --luma-blur-dock: 32px;
-    --luma-blur-modal: 36px;
-    --luma-motion-ms: 280ms;
+    --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+    /* Aureo accent (updated dynamically from user preference) */
+    --aureo-accent: #3fa9ff;
+    --aureo-accent-soft: #7ce8ff;
+    --aureo-accent-tint: rgba(63, 169, 255, 0.14);
+
+    /* Solid light theme surfaces */
+    --surface-frame: #eef1f5;
+    --surface-main: #f8fafc;
+    --surface-elevated: #ffffff;
+    --surface-hover: #e9eef5;
+    --surface-active: #dfe7f2;
+    --surface-border: #d5dde7;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+  }
+
+  .dark {
+    /* Solid dark desktop surfaces (zero translucency, zero blur) */
+    --surface-frame: #0b0d10;
+    --surface-main: #12151a;
+    --surface-elevated: #181c23;
+    --surface-hover: #212630;
+    --surface-active: #272e3a;
+    --surface-border: #252b36;
+    --text-primary: #f1f5f9;
+    --text-secondary: #9aa5b4;
+    --text-muted: #6d7889;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
   }
 
   body {
     font-family: var(--font-sans);
-    margin: 0;
-    padding: 0;
-    overflow-x: hidden;
+    background-color: var(--surface-frame);
+    color: var(--text-primary);
+    overflow: hidden;
   }
 
-  h1, h2, h3, h4, .font-display {
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
     font-family: var(--font-display);
   }
 }
@@ -32,181 +65,87 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Liquid Glass surface hierarchy with real backdrop refraction & specular highlight */
-.luma-glass-row {
-  backdrop-filter: blur(var(--luma-blur-row)) saturate(155%);
-  -webkit-backdrop-filter: blur(var(--luma-blur-row)) saturate(155%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 6px 18px rgba(3, 10, 28, 0.08);
+/* Minimal solid scrollbars optimized for desktop */
+.aureo-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-border) transparent;
 }
 
-.luma-glass {
-  backdrop-filter: blur(var(--luma-blur-card)) saturate(170%);
-  -webkit-backdrop-filter: blur(var(--luma-blur-card)) saturate(170%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    inset 0 -1px 0 rgba(124, 232, 255, 0.08),
-    0 14px 36px rgba(3, 10, 28, 0.14);
+.aureo-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
-.luma-glass-dock {
-  backdrop-filter: blur(var(--luma-blur-dock)) saturate(185%);
-  -webkit-backdrop-filter: blur(var(--luma-blur-dock)) saturate(185%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    inset 0 -1px 0 rgba(124, 232, 255, 0.12),
-    0 18px 46px rgba(2, 8, 26, 0.22);
+.aureo-scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.luma-glass-modal {
-  backdrop-filter: blur(var(--luma-blur-modal)) saturate(190%);
-  -webkit-backdrop-filter: blur(var(--luma-blur-modal)) saturate(190%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    0 24px 60px rgba(2, 6, 20, 0.38);
+.aureo-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--surface-border);
+  border-radius: 999px;
 }
 
-.dark .luma-glass-row {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.11),
-    0 8px 20px rgba(2, 6, 18, 0.28);
+.aureo-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-muted);
 }
 
-.dark .luma-glass {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(124, 232, 255, 0.08),
-    0 16px 40px rgba(2, 6, 18, 0.44);
-}
-
-.dark .luma-glass-dock {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(124, 232, 255, 0.14),
-    0 20px 50px rgba(2, 6, 18, 0.56);
-}
-
-[data-lighting="off"] .luma-glass,
-[data-lighting="off"] .luma-glass-dock,
-[data-lighting="off"] .luma-glass-row,
-[data-lighting="off"] .luma-glass-modal {
-  box-shadow: none !important;
-}
-
-/* Smooth horizontal carousel scrollbar polish */
-.luma-carousel {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.luma-carousel::-webkit-scrollbar {
-  display: none;
-}
-
-/* Custom sleek range slider */
-input[type="range"].luma-slider {
+/* Flat accessible range slider (seek, volume, EQ bands) */
+input[type="range"].aureo-range {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
   cursor: pointer;
 }
 
-input[type="range"].luma-slider::-webkit-slider-runnable-track {
-  height: 5px;
+input[type="range"].aureo-range:focus-visible {
+  outline: 2px solid var(--aureo-accent);
+  outline-offset: 2px;
   border-radius: 999px;
 }
 
-input[type="range"].luma-slider::-webkit-slider-thumb {
+input[type="range"].aureo-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-active);
+}
+
+input[type="range"].aureo-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 10px rgba(63, 169, 255, 0.7);
-  margin-top: -4.5px;
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--text-primary);
+  border: 2px solid var(--aureo-accent);
+  margin-top: -4px;
 }
 
-input[type="range"].luma-slider:hover::-webkit-slider-thumb {
-  transform: scale(1.18);
+input[type="range"].aureo-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-active);
 }
 
-/* Motion keyframes */
-@keyframes lumaSectionIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.992);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+input[type="range"].aureo-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--text-primary);
+  border: 2px solid var(--aureo-accent);
 }
 
-@keyframes lumaSlideNext {
-  from {
-    opacity: 0;
-    transform: translateX(34px) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0) scale(1);
-  }
-}
-
-@keyframes lumaSlidePrev {
-  from {
-    opacity: 0;
-    transform: translateX(-34px) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0) scale(1);
-  }
-}
-
-@keyframes lumaHeartPop {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.28); }
-  100% { transform: scale(1); }
-}
-
-.luma-section-in {
-  animation: lumaSectionIn var(--luma-motion-ms) cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.luma-slide-next {
-  animation: lumaSlideNext var(--luma-motion-ms) cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.luma-slide-prev {
-  animation: lumaSlidePrev var(--luma-motion-ms) cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.luma-heart-pop {
-  animation: lumaHeartPop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-[data-animations="off"] *,
-[data-animations="off"] *::before,
-[data-animations="off"] *::after,
-[data-battery="on"] *,
-[data-battery="on"] *::before,
-[data-battery="on"] *::after {
+/* Discrete transitions disabled under reduced-motion preference */
+[data-reduced-motion="on"] *,
+[data-reduced-motion="on"] *::before,
+[data-reduced-motion="on"] *::after {
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
 }
 
-[data-motion="reduced"] .luma-slide-next,
-[data-motion="reduced"] .luma-slide-prev,
-[data-motion="reduced"] .luma-section-in {
-  animation-name: lumaSectionIn;
-  animation-duration: 130ms !important;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
