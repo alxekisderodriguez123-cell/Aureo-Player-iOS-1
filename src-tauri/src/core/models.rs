@@ -44,7 +44,8 @@ pub struct VideoMediaItem {
     pub file_path: String,
     pub title: String,
     pub folder: String,
-    pub duration_ms: u64,
+    /// `None` when video duration could not be reliably extracted.
+    pub duration_ms: Option<u64>,
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub size_bytes: Option<u64>,
@@ -60,6 +61,13 @@ pub struct Playlist {
     pub name: String,
     pub created_at: i64,
     pub track_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateGroup {
+    pub signature: String,
+    pub tracks: Vec<AudioTrack>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -85,6 +93,38 @@ pub struct LibrarySnapshot {
     pub last_scanned_at: Option<i64>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanReport {
+    pub added_audio: usize,
+    pub updated_audio: usize,
+    pub removed_audio: usize,
+    pub unchanged_audio: usize,
+    pub added_videos: usize,
+    pub updated_videos: usize,
+    pub removed_videos: usize,
+    pub unchanged_videos: usize,
+    pub warnings: Vec<String>,
+    pub duration_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanResult {
+    pub snapshot: LibrarySnapshot,
+    pub report: ScanReport,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanProgressEvent {
+    pub phase: String,
+    pub scanned: usize,
+    pub added: usize,
+    pub updated: usize,
+    pub current_path: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RuntimeStatus {
@@ -99,7 +139,7 @@ impl Default for RuntimeStatus {
         Self {
             tauri_available: true,
             audio_backend: "gstreamer-pending".to_string(),
-            library_backend: "sqlite-pending".to_string(),
+            library_backend: "sqlite".to_string(),
             mpris_backend: "dbus-pending".to_string(),
         }
     }

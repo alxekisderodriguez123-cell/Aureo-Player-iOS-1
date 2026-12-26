@@ -69,7 +69,7 @@ export interface VideoMediaItem {
   filePath: string;
   title: string;
   folder: string;
-  durationMs: number;
+  durationMs: number | null;
   width?: number;
   height?: number;
   sizeBytes?: number;
@@ -101,6 +101,11 @@ export interface Playlist {
   name: string;
   createdAt: number;
   trackIds: string[];
+}
+
+export interface DuplicateGroup {
+  signature: string;
+  tracks: AudioTrack[];
 }
 
 export interface QueueItem {
@@ -159,6 +164,32 @@ export interface LibrarySnapshot {
   watchedFolders: string[];
   excludedPaths: string[];
   lastScannedAt: number | null;
+}
+
+export interface ScanReport {
+  addedAudio: number;
+  updatedAudio: number;
+  removedAudio: number;
+  unchangedAudio: number;
+  addedVideos: number;
+  updatedVideos: number;
+  removedVideos: number;
+  unchangedVideos: number;
+  warnings: string[];
+  durationMs: number;
+}
+
+export interface ScanResult {
+  snapshot: LibrarySnapshot;
+  report: ScanReport;
+}
+
+export interface ScanProgressEvent {
+  phase: 'scanning' | 'done' | string;
+  scanned: number;
+  added: number;
+  updated: number;
+  currentPath: string;
 }
 
 export interface DesktopSettings {

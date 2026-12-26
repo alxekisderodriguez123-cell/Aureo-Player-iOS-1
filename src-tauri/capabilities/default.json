@@ -1,9 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capacidades mínimas de ventana principal para Aureo Player (Fase 1).",
+  "description": "Capacidades mínimas de ventana principal para Aureo Player (Fase 2: SQLite, escáner y selector de carpetas).",
   "windows": ["main"],
   "permissions": [
-    "core:default"
+    "core:default",
+    "dialog:allow-open"
   ]
 }

@@ -175,7 +175,7 @@ export function SongsScreen({
         <EmptyState
           icon={<Music2 size={22} />}
           title={onlyFavorites ? 'No tienes canciones favoritas' : 'No hay canciones indexadas'}
-          description="Cuando conectes tus carpetas de música en la Fase 2, esta vista mostrará tu biblioteca completa con desplazamiento virtualizado, edición de metadatos, exclusiones y detección de duplicados."
+          description="Añade o escanea tus carpetas locales desde Biblioteca para indexar tu colección en SQLite."
           actionLabel="Añadir carpeta"
           onAction={onRequestScan}
         />

@@ -28,6 +28,8 @@ import {
   QueueItem,
   RightPanelTab,
   RuntimeStatus,
+  ScanProgressEvent,
+  ScanReport,
   VideoMediaItem,
   VisualizerFrame,
 } from './types';
@@ -72,8 +74,19 @@ export default function App() {
   const [playback, setPlayback] = useState<PlaybackState>(INITIAL_PLAYBACK);
   const [lyrics] = useState<LyricLine[]>([]);
 
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState<ScanProgressEvent | null>(null);
+  const [lastScanReport, setLastScanReport] = useState<ScanReport | null>(null);
+
   const visualizerFrameRef = useRef<VisualizerFrame | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
+  const startupRanRef = useRef(false);
+  const scanInFlightRef = useRef(false);
+  const autoScanOnStartRef = useRef(settings.autoScanOnStart);
+
+  useEffect(() => {
+    autoScanOnStartRef.current = settings.autoScanOnStart;
+  }, [settings.autoScanOnStart]);
 
   const activeSection = history[historyIdx] ?? 'home';
   const accent =
@@ -86,8 +99,48 @@ export default function App() {
     }
     noticeTimerRef.current = window.setTimeout(() => {
       setNotice(null);
-    }, 3200);
+    }, 3600);
   }, []);
+
+  const runIncrementalScan = useCallback(
+    async (folders?: string[], silentIfEmpty = false) => {
+      if (scanInFlightRef.current) return;
+      scanInFlightRef.current = true;
+      setIsScanning(true);
+      setScanProgress({
+        phase: 'scanning',
+        scanned: 0,
+        added: 0,
+        updated: 0,
+        currentPath: '',
+      });
+
+      try {
+        const res = await tauriBridge.scanLibrary(folders);
+        if (!res.ok || !res.data) {
+          if (!silentIfEmpty) {
+            notify(res.error ?? 'No se pudo completar el escaneo de biblioteca.');
+          }
+          return;
+        }
+        setLibrary(res.data.snapshot);
+        setLastScanReport(res.data.report);
+        const r = res.data.report;
+        const delta =
+          r.addedAudio + r.updatedAudio + r.removedAudio + r.addedVideos + r.updatedVideos + r.removedVideos;
+        if (!silentIfEmpty || delta > 0 || r.warnings.length > 0) {
+          notify(
+            `Escaneo completado: +${r.addedAudio} audio, +${r.addedVideos} vídeo, ${r.updatedAudio + r.updatedVideos} actualizado(s), ${r.removedAudio + r.removedVideos} eliminado(s).`
+          );
+        }
+      } finally {
+        scanInFlightRef.current = false;
+        setIsScanning(false);
+        setScanProgress(null);
+      }
+    },
+    [notify]
+  );
 
   // Apply solid theme, Aureo accent tokens, and reduced motion
   useEffect(() => {
@@ -124,32 +177,71 @@ export default function App() {
     accent.secondary,
   ]);
 
-  // Query Tauri runtime & subscribe to visualizer frames when available
+  // Startup sequence:
+  // 1. Check runtime status
+  // 2. Load persisted SQLite library
+  // 3. Render recovered snapshot immediately
+  // 4. If autoScanOnStart is enabled and folders exist, run one incremental scan
+  // 5. Update state strictly from confirmed backend results
   useEffect(() => {
     let active = true;
-    let unlisten: (() => void) | undefined;
-
-    void tauriBridge.getRuntimeStatus().then((status) => {
-      if (active) setRuntime(status);
-    });
+    let unlistenVisualizer: (() => void) | undefined;
+    let unlistenScan: (() => void) | undefined;
 
     void tauriBridge
       .onVisualizerFrame((frame) => {
         visualizerFrameRef.current = frame;
       })
       .then((fn) => {
-        if (active) unlisten = fn;
+        if (active) unlistenVisualizer = fn;
         else fn();
       });
 
+    void tauriBridge
+      .onScanProgress((event) => {
+        if (active) setScanProgress(event);
+      })
+      .then((fn) => {
+        if (active) unlistenScan = fn;
+        else fn();
+      });
+
+    if (!startupRanRef.current) {
+      startupRanRef.current = true;
+      void (async () => {
+        const status = await tauriBridge.getRuntimeStatus();
+        if (!active) return;
+        setRuntime(status);
+
+        if (!status.tauriAvailable) {
+          return;
+        }
+
+        const loaded = await tauriBridge.loadLibrary();
+        if (!active) return;
+
+        if (!loaded.ok || !loaded.data) {
+          notify(loaded.error ?? 'No se pudo cargar la biblioteca desde SQLite.');
+          return;
+        }
+
+        setLibrary(loaded.data);
+
+        if (autoScanOnStartRef.current && loaded.data.watchedFolders.length > 0) {
+          await runIncrementalScan(loaded.data.watchedFolders, true);
+        }
+      })();
+    }
+
     return () => {
       active = false;
-      if (unlisten) unlisten();
+      if (unlistenVisualizer) unlistenVisualizer();
+      if (unlistenScan) unlistenScan();
       if (noticeTimerRef.current !== null) {
         window.clearTimeout(noticeTimerRef.current);
       }
     };
-  }, []);
+  }, [notify, runIncrementalScan]);
 
   // Real sleep timer countdown
   useEffect(() => {
@@ -284,25 +376,99 @@ export default function App() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [library.tracks]);
 
-  const handleRequestScan = () => {
+  const requireDesktop = useCallback((): boolean => {
     if (!runtime.tauriAvailable) {
       notify(
-        'El escáner de carpetas nativo se habilitará en Fase 2 dentro de Tauri 2 (Linux).'
+        'El acceso a archivos locales y SQLite requiere la aplicación de escritorio Tauri 2 (Linux).'
       );
+      return false;
+    }
+    return true;
+  }, [runtime.tauriAvailable, notify]);
+
+  const handleRequestScan = () => {
+    if (!requireDesktop()) return;
+    if (library.watchedFolders.length === 0) {
+      void handleAddFolder();
       return;
     }
-    void tauriBridge.scanLibrary(library.watchedFolders).then((res) => {
-      if (!res.ok) {
-        notify(res.error ?? 'Escáner aún no implementado.');
-        return;
-      }
-      if (res.data) setLibrary(res.data);
-    });
+    void runIncrementalScan(library.watchedFolders, false);
   };
 
-  const handleCheckDuplicates = () => {
+  const handleAddFolder = async () => {
+    if (!requireDesktop()) return;
+    const picked = await tauriBridge.pickFolder();
+    if (!picked.ok) {
+      notify(picked.error ?? 'No se pudo abrir el selector de carpetas.');
+      return;
+    }
+    if (!picked.data) return;
+
+    const added = await tauriBridge.addIndexedFolder(picked.data);
+    if (!added.ok || !added.data) {
+      notify(added.error ?? 'No se pudo guardar la carpeta en SQLite.');
+      return;
+    }
+
+    const updatedFolders = added.data;
+    setLibrary((prev) => ({ ...prev, watchedFolders: updatedFolders }));
+    notify(`Carpeta añadida: ${picked.data}`);
+    await runIncrementalScan(updatedFolders, false);
+  };
+
+  const handleRemoveFolder = async (folderPath: string, removeItems: boolean) => {
+    if (!requireDesktop()) return;
+    const res = await tauriBridge.removeIndexedFolder(folderPath, removeItems);
+    if (!res.ok || !res.data) {
+      notify(res.error ?? 'No se pudo quitar la carpeta.');
+      return;
+    }
+    setLibrary(res.data);
     notify(
-      'La detección de duplicados sobre SQLite se habilitará al conectar el escáner nativo (Fase 2).'
+      removeItems
+        ? 'Carpeta quitada y sus registros eliminados de SQLite.'
+        : 'Carpeta quitada del índice (sus registros actuales se conservan).'
+    );
+  };
+
+  const handleAddExcludedPath = async () => {
+    if (!requireDesktop()) return;
+    const picked = await tauriBridge.pickFolder();
+    if (!picked.ok || !picked.data) return;
+    const res = await tauriBridge.addExcludedPath(picked.data);
+    if (!res.ok || !res.data) {
+      notify(res.error ?? 'No se pudo guardar la ruta excluida.');
+      return;
+    }
+    setLibrary((prev) => ({ ...prev, excludedPaths: res.data! }));
+    notify(`Ruta excluida añadida: ${picked.data}`);
+  };
+
+  const handleRemoveExcludedPath = async (pathPrefix: string) => {
+    if (!requireDesktop()) return;
+    const res = await tauriBridge.removeExcludedPath(pathPrefix);
+    if (!res.ok || !res.data) {
+      notify(res.error ?? 'No se pudo eliminar la ruta excluida.');
+      return;
+    }
+    setLibrary((prev) => ({ ...prev, excludedPaths: res.data! }));
+    notify('Ruta excluida eliminada.');
+  };
+
+  const handleCheckDuplicates = async () => {
+    if (!requireDesktop()) return;
+    const res = await tauriBridge.findDuplicates();
+    if (!res.ok || !res.data) {
+      notify(res.error ?? 'No se pudo consultar duplicados en SQLite.');
+      return;
+    }
+    if (res.data.length === 0) {
+      notify('No se detectaron canciones duplicadas en tu biblioteca.');
+      return;
+    }
+    const totalDupes = res.data.reduce((sum, g) => sum + g.tracks.length, 0);
+    notify(
+      `Se encontraron ${res.data.length} grupo(s) posibles de duplicados (${totalDupes} archivos).`
     );
   };
 
@@ -317,7 +483,7 @@ export default function App() {
   const handlePlayVideo = (video: VideoMediaItem) => {
     void tauriBridge.playbackPlay(video.filePath).then((res) => {
       if (!res.ok) {
-        notify(res.error ?? 'Reproducción de vídeo pendiente (Fase 5).');
+        notify(res.error ?? 'Reproducción de vídeo pendiente (Fase 3).');
       }
     });
   };
@@ -346,59 +512,76 @@ export default function App() {
     });
   };
 
-  const handleSaveQueueAsPlaylist = () => {
+  const handleSaveQueueAsPlaylist = async () => {
     if (playback.queue.length === 0) return;
+    if (!requireDesktop()) return;
     const name = `Cola (${playback.queue.length})`;
+    const trackIds = playback.queue
+      .filter((q) => q.kind === 'audio')
+      .map((q) => q.id);
+
+    const res = await tauriBridge.createPlaylist(name, trackIds);
+    if (!res.ok || !res.data) {
+      notify(res.error ?? 'No se pudo guardar la cola como playlist.');
+      return;
+    }
     setLibrary((prev) => ({
       ...prev,
-      playlists: [
-        {
-          id: `queue-${Date.now()}`,
-          name,
-          createdAt: Date.now(),
-          trackIds: playback.queue
-            .filter((q) => q.kind === 'audio')
-            .map((q) => q.id),
-        },
-        ...prev.playlists,
-      ],
+      playlists: [res.data!, ...prev.playlists],
     }));
-    notify(`Playlist "${name}" creada en sesión (persistencia SQLite en Fase 2).`);
+    notify(`Playlist "${res.data.name}" guardada en SQLite.`);
   };
 
-  const handleToggleFavorite = (trackId: string) => {
-    setLibrary((prev) => {
-      const exists = prev.favoriteIds.includes(trackId);
-      return {
-        ...prev,
-        favoriteIds: exists
-          ? prev.favoriteIds.filter((id) => id !== trackId)
-          : [trackId, ...prev.favoriteIds],
-      };
-    });
+  const handleToggleFavorite = async (trackId: string) => {
+    if (!requireDesktop()) return;
+    const res = await tauriBridge.toggleFavorite(trackId);
+    if (!res.ok || !res.data) {
+      notify(res.error ?? 'No se pudo actualizar el favorito en SQLite.');
+      return;
+    }
+    setLibrary((prev) => ({ ...prev, favoriteIds: res.data! }));
   };
 
-  const handleCreatePlaylist = (name: string) => {
+  const handleCreatePlaylist = async (name: string) => {
+    if (!requireDesktop()) return;
+    const res = await tauriBridge.createPlaylist(name);
+    if (!res.ok || !res.data) {
+      notify(res.error ?? 'No se pudo crear la playlist en SQLite.');
+      return;
+    }
     setLibrary((prev) => ({
       ...prev,
-      playlists: [
-        {
-          id: `local-${Date.now()}`,
-          name,
-          createdAt: Date.now(),
-          trackIds: [],
-        },
-        ...prev.playlists,
-      ],
+      playlists: [res.data!, ...prev.playlists],
     }));
-    notify(`Playlist "${name}" creada en sesión (persistencia SQLite en Fase 2).`);
+    notify(`Playlist "${res.data.name}" guardada en SQLite.`);
   };
 
-  const handleDeletePlaylist = (id: string) => {
+  const handleRenamePlaylist = async (id: string, name: string) => {
+    if (!requireDesktop()) return;
+    const res = await tauriBridge.renamePlaylist(id, name);
+    if (!res.ok || !res.data) {
+      notify(res.error ?? 'No se pudo renombrar la playlist.');
+      return;
+    }
+    setLibrary((prev) => ({
+      ...prev,
+      playlists: prev.playlists.map((p) => (p.id === id ? res.data! : p)),
+    }));
+    notify(`Playlist renombrada a "${res.data.name}".`);
+  };
+
+  const handleDeletePlaylist = async (id: string) => {
+    if (!requireDesktop()) return;
+    const res = await tauriBridge.deletePlaylist(id);
+    if (!res.ok) {
+      notify(res.error ?? 'No se pudo eliminar la playlist.');
+      return;
+    }
     setLibrary((prev) => ({
       ...prev,
       playlists: prev.playlists.filter((p) => p.id !== id),
     }));
+    notify('Playlist eliminada de SQLite.');
   };
 
   const handleSetSleepTimer = (minutes: number) => {
@@ -460,7 +643,16 @@ export default function App() {
             playlistCount={library.playlists.length}
             watchedFolders={library.watchedFolders}
             excludedPaths={library.excludedPaths}
+            lastScannedAt={library.lastScannedAt}
+            tauriAvailable={runtime.tauriAvailable}
+            isScanning={isScanning}
+            scanProgress={scanProgress}
+            lastScanReport={lastScanReport}
             onNavigate={navigate}
+            onAddFolder={handleAddFolder}
+            onRemoveFolder={handleRemoveFolder}
+            onAddExcludedPath={handleAddExcludedPath}
+            onRemoveExcludedPath={handleRemoveExcludedPath}
             onRequestScan={handleRequestScan}
           />
         );
@@ -511,7 +703,9 @@ export default function App() {
         return (
           <PlaylistsScreen
             playlists={library.playlists}
+            tauriAvailable={runtime.tauriAvailable}
             onCreatePlaylist={handleCreatePlaylist}
+            onRenamePlaylist={handleRenamePlaylist}
             onDeletePlaylist={handleDeletePlaylist}
             onNotify={notify}
           />
@@ -631,7 +825,7 @@ export default function App() {
               }
               onToggleFavorite={() => {
                 if (playback.currentItem) {
-                  handleToggleFavorite(playback.currentItem.id);
+                  void handleToggleFavorite(playback.currentItem.id);
                 }
               }}
               lyrics={lyrics}
@@ -661,7 +855,9 @@ export default function App() {
                   queueIndex: -1,
                 }))
               }
-              onSaveQueueAsPlaylist={handleSaveQueueAsPlaylist}
+              onSaveQueueAsPlaylist={() => {
+                void handleSaveQueueAsPlaylist();
+              }}
               onSeekToMs={(ms) =>
                 setPlayback((prev) => ({ ...prev, positionMs: ms }))
               }
@@ -708,7 +904,7 @@ export default function App() {
         }
         onToggleFavorite={() => {
           if (playback.currentItem) {
-            handleToggleFavorite(playback.currentItem.id);
+            void handleToggleFavorite(playback.currentItem.id);
           }
         }}
         onToggleRightPanel={toggleRightPanel}

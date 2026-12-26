@@ -350,8 +350,8 @@ export function SettingsScreen({
             </div>
             <div className="text-xs text-[var(--text-secondary)]">
               {excludedPaths.length === 0
-                ? 'Ninguna ruta excluida todavía (se gestionará en SQLite en Fase 2).'
-                : `${excludedPaths.length} ruta(s) excluida(s).`}
+                ? 'Ninguna ruta excluida. Puedes gestionarlas desde Biblioteca.'
+                : `${excludedPaths.length} ruta(s) excluida(s) en SQLite.`}
             </div>
           </div>
           <button
@@ -386,7 +386,11 @@ export function SettingsScreen({
           <div className="p-3 rounded-md bg-[var(--surface-frame)] border border-[var(--surface-border)] flex justify-between gap-2">
             <span className="text-[var(--text-secondary)]">Base de datos local</span>
             <span className="font-medium text-[var(--text-primary)]">
-              {runtime.libraryBackend === 'sqlite' ? 'SQLite' : 'Pendiente (Fase 2)'}
+              {runtime.libraryBackend === 'sqlite'
+                ? 'SQLite conectado'
+                : runtime.tauriAvailable
+                ? 'Pendiente'
+                : 'Requiere app de escritorio'}
             </span>
           </div>
           <div className="p-3 rounded-md bg-[var(--surface-frame)] border border-[var(--surface-border)] flex justify-between gap-2">

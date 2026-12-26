@@ -22,7 +22,11 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com;"
+      "csp": "default-src 'self'; img-src 'self' data: blob: asset: https://asset.localhost; media-src 'self' blob: asset: https://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data: https://fonts.gstatic.com;",
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["$APPDATA/artwork/**"]
+      }
     }
   },
   "bundle": {

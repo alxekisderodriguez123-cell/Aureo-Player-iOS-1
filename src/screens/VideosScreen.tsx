@@ -59,7 +59,11 @@ export function VideosScreen({
                 </div>
                 <div className="text-xs text-[var(--text-secondary)] mt-1 flex items-center justify-between gap-2 tabular-nums">
                   <span className="truncate">{video.folder}</span>
-                  <span className="shrink-0">{formatTime(video.durationMs)}</span>
+                  <span className="shrink-0">
+                    {video.durationMs !== null && video.durationMs > 0
+                      ? formatTime(video.durationMs)
+                      : '—'}
+                  </span>
                 </div>
                 <div className="text-[11px] text-[var(--text-muted)] mt-1 tabular-nums">
                   {video.width && video.height ? `${video.width}×${video.height}` : '—'} ·{' '}
